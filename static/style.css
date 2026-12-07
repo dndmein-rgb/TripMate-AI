@@ -484,3 +484,294 @@ footer {
         padding: 20px;
     }
 }
+
+/* ==========================================================
+   DARK THEME TOKENS + STYLE UPGRADES
+   ========================================================== */
+
+:root {
+    --bg-0: #050b16;
+    --bg-1: #0b1424;
+    --surface: rgba(15, 23, 42, 0.72);
+    --surface-strong: rgba(15, 23, 42, 0.9);
+    --surface-inset: rgba(2, 6, 23, 0.7);
+    --border: rgba(148, 163, 184, 0.18);
+    --border-strong: rgba(148, 163, 184, 0.32);
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --accent: #60a5fa;
+    --accent-2: #a78bfa;
+    --success: #4ade80;
+    --radius-lg: 28px;
+    --radius-md: 18px;
+    --shadow-lg: 0 30px 90px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+}
+
+html {
+    background: var(--bg-0);
+    scroll-behavior: smooth;
+}
+
+body {
+    background: var(--bg-0);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+/* Subtle grid texture over the gradient background */
+.page-bg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+    pointer-events: none;
+}
+
+.gradient-circle {
+    opacity: 0.3;
+}
+
+/* Cards: sharper glass with a soft top highlight */
+.planner-card,
+.result-section,
+.workflow-section,
+.approval-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    backdrop-filter: blur(20px) saturate(140%);
+}
+
+.planner-card:hover {
+    border-color: var(--border-strong);
+}
+
+/* Inputs */
+textarea {
+    background: var(--surface-inset);
+    border-color: var(--border);
+    scrollbar-width: thin;
+    scrollbar-color: #334155 transparent;
+}
+
+textarea:focus {
+    border-color: rgba(96, 165, 250, 0.7);
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15);
+}
+
+/* Primary button */
+#sendBtn {
+    background: linear-gradient(135deg, #3b82f6, #7c3aed);
+    letter-spacing: 0.01em;
+}
+
+#sendBtn:active {
+    transform: translateY(0) scale(0.98);
+}
+
+#sendBtn:focus-visible,
+.quick-prompts button:focus-visible,
+.copy-btn:focus-visible,
+.download-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+/* Quick prompt chips */
+.quick-prompts button {
+    background: rgba(30, 41, 59, 0.55);
+    border-color: var(--border);
+}
+
+.quick-prompts button:hover {
+    transform: translateY(-1px);
+}
+
+.quick-prompts button:active {
+    transform: translateY(0);
+}
+
+/* Result output area */
+.pdf-content {
+    background: var(--surface-inset);
+    border-color: var(--border);
+    border-radius: var(--radius-md);
+}
+
+.result-box {
+    color: #cbd5e1;
+    font-size: 0.98rem;
+}
+
+.result-box h2 {
+    background: linear-gradient(90deg, rgba(59, 130, 246, 0.18), rgba(59, 130, 246, 0.04));
+    border-left-color: var(--accent);
+}
+
+.result-box h3 {
+    color: #7dd3fc;
+    letter-spacing: 0.01em;
+}
+
+.result-box a {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px solid rgba(96, 165, 250, 0.35);
+    transition: border-color 0.2s ease;
+}
+
+.result-box a:hover {
+    border-bottom-color: var(--accent);
+}
+
+.result-box blockquote {
+    border-left: 3px solid var(--accent-2);
+    background: rgba(167, 139, 250, 0.08);
+    padding: 12px 16px;
+    margin: 16px 0;
+    border-radius: 0 12px 12px 0;
+    color: #e2e8f0;
+}
+
+.result-box code {
+    background: rgba(30, 41, 59, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 0.9em;
+    color: #f0abfc;
+}
+
+.result-box pre {
+    background: #020617;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    overflow-x: auto;
+    margin: 16px 0;
+}
+
+.result-box pre code {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #e2e8f0;
+}
+
+.result-box table {
+    display: block;
+    overflow-x: auto;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+}
+
+.result-box th,
+.result-box td {
+    border-color: #1e293b;
+    white-space: nowrap;
+}
+
+.result-box tr:nth-child(even) td {
+    background: rgba(30, 41, 59, 0.35);
+}
+
+.result-box th {
+    background: #0f172a;
+    position: sticky;
+    top: 0;
+}
+
+.result-box li::marker {
+    color: var(--accent);
+}
+
+/* Copy and download buttons */
+.copy-btn {
+    background: rgba(15, 23, 42, 0.9);
+    border-color: var(--border-strong);
+}
+
+.download-btn {
+    background: linear-gradient(135deg, #16a34a, #22c55e);
+}
+
+/* Error box */
+.error-box {
+    border-radius: var(--radius-md);
+    background: rgba(127, 29, 29, 0.25);
+    border-color: rgba(248, 113, 113, 0.3);
+}
+
+/* Footer */
+footer {
+    color: #475569;
+}
+
+/* Keep a clean look when printing */
+@media print {
+    body,
+    html {
+        background: #ffffff;
+        color: #000000;
+    }
+
+    .page-bg,
+    .gradient-circle {
+        display: none;
+    }
+
+    .result-box,
+    .result-box p,
+    .result-box li,
+    .result-box h1,
+    .result-box h2,
+    .result-box h3,
+    .result-box strong {
+        color: #000000 !important;
+        background: none !important;
+        border-color: #cccccc !important;
+    }
+
+    .result-box th {
+        background: #f1f5f9 !important;
+        color: #000000 !important;
+    }
+
+    .result-box pre {
+        background: #f8fafc !important;
+        color: #000000 !important;
+    }
+}
+
+/* Respect users who prefer less motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* Small-screen refinements */
+@media (max-width: 760px) {
+    .result-header h2 {
+        font-size: 1.25rem;
+    }
+
+    .result-box h1 {
+        font-size: 1.6rem;
+    }
+
+    .result-box h2 {
+        font-size: 1.2rem;
+    }
+}
