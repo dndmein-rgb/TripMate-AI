@@ -10,8 +10,6 @@ from langchain_groq import ChatGroq
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from pydantic import SecretStr
 
-from tools.tavily_tool import tavily_search
-
 # =========================================================
 # Environment setup
 # =========================================================
@@ -41,7 +39,17 @@ if not GROQ_API_KEY:
 
 llm = ChatGroq(model="openai/gpt-oss-120b", api_key=SecretStr(GROQ_API_KEY))
 
+def _require_env(name: str, value: str | None) -> str:
+    """Return an environment value or raise a readable setup error."""
 
+    if not value:
+        raise RuntimeError(
+            f"{name} is missing. "
+            f"Add {name}=your_key to the project .env file."
+        )
+
+    return value
+    
 def _subprocess_env(**updates: str | None) -> dict[str, str]:
     """
     Preserve the current process environment and add MCP API keys
@@ -94,94 +102,165 @@ client = MultiServerMCPClient(
 )
 
 
-async def get_all_tools():
-    tools = await client.get_tools()
+async def _get_server_tool(
+    server_name: str,
+    tool_name: str,
+):
+    """
+    Load one tool from one MCP server.
 
-    print("\nAvailable tools:\n")
+    This prevents a broken weather or AviationStack server from
+    crashing an unrelated Tavily request.
+    """
 
-    for tool in tools:
-        print(tool.name)
+    if server_name == "tavily":
+        _require_env(
+            "TAVILY_API_KEY",
+            TAVILY_API_KEY,
+        )
+
+    elif server_name == "aviationstack":
+        _require_env(
+            "AVIATION_STACK_API_KEY",
+            AVIATION_STACK_API_KEY,
+        )
+
+        if shutil.which("uvx") is None:
+            raise RuntimeError(
+                "uvx was not found. Install uv, reopen the terminal, "
+                "activate the travel environment, and run "
+                "`uvx --version`."
+            )
+
+    elif server_name == "weather":
+        _require_env(
+            "OPENWEATHER_API_KEY",
+            OPENWEATHER_API_KEY,
+        )
+
+        if not WEATHER_SERVER_PATH.is_file():
+            raise FileNotFoundError(
+                f"Weather MCP server not found: "
+                f"{WEATHER_SERVER_PATH}"
+            )
+
+    # Important: load only the requested MCP server.
+    tools = await client.get_tools(
+        server_name=server_name,
+    )
+
+    tool = next(
+        (
+            item
+            for item in tools
+            if item.name == tool_name
+        ),
+        None,
+    )
+
+    if tool is None:
+        available_tools = (
+            ", ".join(
+                sorted(item.name for item in tools)
+            )
+            or "none"
+        )
+
+        raise RuntimeError(
+            f"MCP tool '{tool_name}' was not found "
+            f"on server '{server_name}'. "
+            f"Available tools: {available_tools}"
+        )
+
+    return tool
 
 
-search_tool = None
-aviation_tools = {}
+# =========================================================
+# MCP connection test
+# =========================================================
 
+async def get_all_tools() -> None:
+    """
+    Test every MCP server independently.
 
-async def initialize_mcp():
-    global search_tool
-    global aviation_tools
+    One failed server will not stop the remaining tests.
+    """
 
-    if search_tool is not None and aviation_tools:
-        return
+    for server_name in (
+        "tavily",
+        "aviationstack",
+        "weather",
+    ):
+        try:
+            tools = await client.get_tools(
+                server_name=server_name,
+            )
 
-    tools = await client.get_tools()
+            tool_names = (
+                ", ".join(
+                    tool.name
+                    for tool in tools
+                )
+                or "no tools"
+            )
 
-    print("\nAvailable tools:\n")
+            print(
+                f"{server_name}: OK -> {tool_names}"
+            )
 
-    for tool in tools:
-        print(tool.name)
-
-    search_tool = next(tool for tool in tools if tool.name == "tavily_search")
-
-    aviation_tools = {tool.name: tool for tool in tools if tool.name != "tavily_search"}
+        except Exception as exc:
+            print(
+                f"{server_name}: FAILED -> "
+                f"{type(exc).__name__}: {exc}"
+            )
 
 
 # =========================================================
 # Tavily MCP
 # =========================================================
 
-
 async def tavily_mcp_search(query: str):
-    await initialize_mcp()
-    tool = search_tool
+    search_tool = await _get_server_tool(
+        "tavily",
+        "tavily_search",
+    )
 
-    if tool is None:
-        raise RuntimeError("Tavily MCP tool is not initialized.")
-    result = await tool.ainvoke({"query": query})
-
-    return result
+    return await search_tool.ainvoke(
+        {
+            "query": query,
+        }
+    )
 
 
 # =========================================================
 # AviationStack MCP
 # =========================================================
-async def aviation_mcp_call(tool_name: str, tool_args: dict[str, Any] | None = None):
-    tools = await client.get_tools()
 
-    tool = next(t for t in tools if t.name == tool_name)
-    result = await tool.ainvoke(tool_args or {})
+async def aviation_mcp_call(
+    tool_name: str,
+    tool_args: dict[str, Any] | None = None,
+):
+    aviation_tool = await _get_server_tool(
+        "aviationstack",
+        tool_name,
+    )
 
-    return result
+    return await aviation_tool.ainvoke(
+        tool_args or {}
+    )
 
 
 # =========================================================
 # Weather MCP
 # =========================================================
 
-weather_tool = None
-forecast_tool = None
-
-
-async def initialize_weather_tools():
-    global weather_tool, forecast_tool
-    if weather_tool is not None:
-        return
-
-    tools = await client.get_tools()
-
-    weather_tool = next(t for t in tools if t.name == "get_current_weather")
-
-    forecast_tool = next(t for t in tools if t.name == "get_forecast")
-
-
 async def weather_mcp_search(city: str):
-    await initialize_weather_tools()
-    tool = weather_tool
+    weather_tool = await _get_server_tool(
+        "weather",
+        "get_current_weather",
+    )
 
-    if tool is None:
-        raise RuntimeError("Weather MCP tool is not initialized.")
-
-    return await tool.ainvoke(
+    return await weather_tool.ainvoke(
         {
             "city": city,
         }
@@ -189,14 +268,12 @@ async def weather_mcp_search(city: str):
 
 
 async def forecast_mcp_search(city: str):
-    await initialize_weather_tools()
+    forecast_tool = await _get_server_tool(
+        "weather",
+        "get_forecast",
+    )
 
-    tool = weather_tool
-
-    if tool is None:
-        raise RuntimeError("Forecast MCP tool is not initialized.")
-
-    return await tool.ainvoke(
+    return await forecast_tool.ainvoke(
         {
             "city": city,
         }
@@ -206,7 +283,6 @@ async def forecast_mcp_search(city: str):
 # =========================================================
 # Destination extractor
 # =========================================================
-
 
 def extract_destination(query: str) -> str:
     prompt = f"""
@@ -221,9 +297,13 @@ Do not add any explanation.
 
     response = llm.invoke(prompt)
 
-    destination = str(response.content).strip()
+    destination = str(
+        response.content
+    ).strip()
 
     if not destination:
-        raise ValueError("The destination could not be extracted.")
+        raise ValueError(
+            "The destination could not be extracted."
+        )
 
     return destination
