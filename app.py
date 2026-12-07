@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
-from backend import run_travel_agent,resume_travel_agent
+from backend import resume_travel_agent, run_travel_agent
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -33,56 +33,42 @@ class ApprovalRequest(BaseModel):
     approved: bool
     feedback: str = ""
 
-@app.get("/",response_class=HTMLResponse)
-async def home(request:Request):
-    return templates.TemplateResponse(
-        request=request,
-        name="index.html",
-        context={}
-    )
+
+@app.get("/", response_class=HTMLResponse)
+def home(request: Request):
+    return templates.TemplateResponse(request=request, name="index.html", context={})
+
 
 @app.post("/api/travel")
-async def travel_planner(request_data:TravelRequest):
+def travel_planner(request_data: TravelRequest):
     try:
-        user_message=request_data.message.strip()
+        user_message = request_data.message.strip()
 
         if not user_message:
             return JSONResponse(
                 status_code=400,
-                content={
-                    "success":False,
-                    "error":"Message cannot be empty"
-                }
+                content={"success": False, "error": "Message cannot be empty"},
             )
 
-        result=run_travel_agent(
-            user_input=user_message,
-            thread_id=request_data.thread_id
+        result = run_travel_agent(
+            user_input=user_message, thread_id=request_data.thread_id
         )
 
         return JSONResponse(
             content={
-            "success": True,
-            "thread_id": result["thread_id"],
-            "answer": result["answer"],
-            "flight_results": result["flight_results"],
-            "hotel_results": result["hotel_results"],
-            "itinerary": result["itinerary"],
-            "llm_calls": result["llm_calls"],
+                "success": True,
+                **result,
             }
         )
 
     except Exception as e:
-            print("ERROR:", e)
-            traceback.print_exc()
-    
-            return JSONResponse(
-                status_code=500,
-                content={
-                    "success": False,
-                    "error": str(e)
-                }
-            )
+        print("ERROR:", e)
+        traceback.print_exc()
+
+        return JSONResponse(
+            status_code=500, content={"success": False, "error": str(e)}
+        )
+
 
 @app.post("/api/travel/approve")
 async def approve_travel_plan(request_data: ApprovalRequest):
@@ -121,12 +107,10 @@ async def approve_travel_plan(request_data: ApprovalRequest):
             },
         )
 
+
 @app.get("/health")
 async def health_check():
-    return {
-        "status": "ok",
-        "message": "AI Travel Planner API is running"
-    }
+    return {"status": "ok", "message": "AI Travel Planner API is running"}
 
 
 @app.get("/favicon.ico")
@@ -134,11 +118,5 @@ async def favicon():
     return JSONResponse(content={})
 
 
-
 if __name__ == "__main__":
-    uvicorn.run(
-        "app:app",
-        host="127.0.0.1",
-        port=8000,
-        reload=True
-    )
+    uvicorn.run("app:app", host="127.0.0.1", port=8000, reload=True)

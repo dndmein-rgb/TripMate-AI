@@ -1,4 +1,5 @@
 import asyncio
+import concurrent.futures
 import json
 import os
 from collections.abc import Hashable
@@ -62,7 +63,11 @@ if not GROQ_API_KEY:
 # LLM
 # =========================
 
-llm = ChatGroq(model="openai/gpt-oss-120b", api_key=SecretStr(GROQ_API_KEY))
+llm = ChatGroq(
+    model="openai/gpt-oss-120b",
+    api_key=SecretStr(GROQ_API_KEY),
+    max_tokens=1500,
+)
 
 # =========================
 # State
@@ -111,6 +116,23 @@ AGENT_ORDER = [
     "budget_agent",
     "itinerary_agent",
 ]
+
+
+def run_async(coro):
+    """
+    Run an async MCP call from sync code, even inside a running event loop.
+    The coroutine runs on its own thread with its own loop.
+    """
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(asyncio.run, coro).result()
+
+
+def _clip(value: Any, limit: int = 1500) -> str:
+    """Trim long agent outputs before they go into an LLM prompt."""
+    text = str(value or "")
+    if len(text) <= limit:
+        return text
+    return text[:limit] + "\n...[truncated to fit model limits]"
 
 
 def _llm_text(system_prompt: str, user_prompt: str) -> str:
@@ -339,20 +361,20 @@ Return concise travel guidance.
 
 
 def flight_agent(state: TravelState):
-    print("\nINSIDE FLIGHT AGENT\n")
+    print("\nINSIDE FLIGHT AGENT\n", flush=True)
     query = state["user_query"]
 
     try:
-        airports = asyncio.run(aviation_mcp_call("list_airports"))
-        airlines = asyncio.run(aviation_mcp_call("list_airlines"))
+        airports = run_async(aviation_mcp_call("list_airports"))
+        airlines = run_async(aviation_mcp_call("list_airlines"))
 
         print("\nAIRPORTS:", airports)
         print("\nAIRLINES:", airlines)
 
         prompt = FLIGHT_AGENT_PROMPT.format(
             query=query,
-            airport_data=str(airports)[:3000],
-            airline_data=str(airlines)[:3000],
+            airport_data=_clip(airports, 2000),
+            airline_data=_clip(airlines, 2000),
         )
 
         response = llm.invoke(
@@ -363,6 +385,7 @@ def flight_agent(state: TravelState):
         )
         flight_data = response.content
     except Exception as exc:
+        print(f"FLIGHT AGENT ERROR: {type(exc).__name__}: {exc}", flush=True)
         flight_data = f"Flight information unavailable: {exc}"
 
     return {
@@ -380,7 +403,7 @@ def flight_agent(state: TravelState):
 def hotel_agent(state: TravelState):
     query = f"best hotels for {state['user_query']}"
     try:
-        hotel_results = asyncio.run(tavily_mcp_search(query))
+        hotel_results = run_async(tavily_mcp_search(query))
 
     except Exception as exc:
         print(
@@ -411,10 +434,8 @@ def weather_agent(state: TravelState):
     city = extract_destination(state["user_query"])
 
     try:
-        weather_data = asyncio.run(weather_mcp_search(city))
-
-        forecast_data = asyncio.run(forecast_mcp_search(city))
-
+        weather_data = run_async(weather_mcp_search(city))
+        forecast_data = run_async(forecast_mcp_search(city))
         weather_results = f"""
 Current Weather:
 {weather_data}
@@ -450,19 +471,19 @@ def budget_agent(state: TravelState):
 Analyze whether this trip is realistic for the user's budget.
 
 User Query:
-{state["user_query"]}
+{_clip(state["user_query"], 500)}
 
 Trip Constraints:
-{state.get("trip_constraints", {})}
+{_clip(state.get("trip_constraints", {}), 500)}
 
 Flight Results:
-{state.get("flight_results", "")}
+{_clip(state.get("flight_results", ""), 1200)}
 
 Hotel Results:
-{state.get("hotel_results", "")}
+{_clip(state.get("hotel_results", ""), 1200)}
 
 Weather Results:
-{state.get("weather_results", "")}
+{_clip(state.get("weather_results", ""), 800)}
 
 Return:
 1. Estimated cost categories
@@ -481,7 +502,7 @@ If exact live prices are unavailable, clearly label estimates as approximate.
     )
 
     return {
-        "budget_results": response.content,
+        "budget_results": str(response.content),
         "messages": [AIMessage(content="Budget assessment generated.")],
         "llm_calls": state.get("llm_calls", 0) + 1,
     }
@@ -492,23 +513,22 @@ def itinerary_agent(state: TravelState):
 Create a complete travel itinerary.
 
 User Query:
-{state["user_query"]}
+{_clip(state["user_query"], 500)}
 
 Trip Constraints:
-{state.get("trip_constraints", {})}
+{_clip(state.get("trip_constraints", {}), 500)}
 
 Flight Results:
-{state.get("flight_results", "")}
+{_clip(state.get("flight_results", ""), 1200)}
 
 Hotel Results:
-{state.get("hotel_results", "")}
+{_clip(state.get("hotel_results", ""), 1200)}
 
 Weather Results:
-{state.get("weather_results", "")}
+{_clip(state.get("weather_results", ""), 800)}
 
 Budget Results:
-{state.get("budget_results", "")}
-
+{_clip(state.get("budget_results", ""), 1000)}
 
 Make the itinerary practical, budget-aware, and easy to follow.
 Create a clear draft that is ready for human review.
@@ -526,7 +546,7 @@ Create a clear draft that is ready for human review.
     )
 
     return {
-        "itinerary": response.content,
+        "itinerary": str(response.content),
         "messages": [response],
         "approval_request": approval_request,
         "llm_calls": state.get("llm_calls", 0) + 1,
@@ -585,25 +605,25 @@ The user requested a revision. Apply this feedback carefully:
     {review_instruction}
 
     User Request:
-    {state["user_query"]}
-
+    {_clip(state["user_query"], 500)}
+    
     Supervisor Constraints:
-    {state.get("trip_constraints", {})}
-
+    {_clip(state.get("trip_constraints", {}), 500)}
+    
     Flights:
-    {state.get("flight_results", "")}
-
+    {_clip(state.get("flight_results", ""), 1000)}
+    
     Hotels:
-    {state.get("hotel_results", "")}
-
+    {_clip(state.get("hotel_results", ""), 1000)}
+    
     Weather:
-    {state.get("weather_results", "")}
-
+    {_clip(state.get("weather_results", ""), 800)}
+    
     Budget Analysis:
-    {state.get("budget_results", "")}
-
+    {_clip(state.get("budget_results", ""), 1000)}
+    
     Draft Itinerary:
-    {state.get("itinerary", "")}
+    {_clip(state.get("itinerary", ""), 2500)}
 
     Format the final answer beautifully using these sections:
     1. Trip Summary
@@ -632,7 +652,7 @@ The user requested a revision. Apply this feedback carefully:
     )
 
     return {
-        "final_response": response.content,
+        "final_response": str(response.content),
         "messages": [response],
         "llm_calls": state.get("llm_calls", 0) + 1,
     }
