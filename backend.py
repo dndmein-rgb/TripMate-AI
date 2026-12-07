@@ -681,7 +681,7 @@ def route_after_agent(current_agent: str):
 graph = StateGraph(TravelState)
 
 
-graph.add_node("supervisor_agent", supervisor_agent)
+graph.add_node("supervisor", supervisor_agent)
 graph.add_node("guardrail_blocked", guardrail_blocked_agent)
 graph.add_node("flight_agent", flight_agent)
 graph.add_node("hotel_agent", hotel_agent)
