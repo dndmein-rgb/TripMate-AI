@@ -195,6 +195,7 @@ textarea::placeholder {
     cursor: pointer;
     box-shadow: 0 18px 38px rgba(37, 99, 235, 0.35);
     transition: 0.25s ease;
+    
 }
 
 #sendBtn:hover {
