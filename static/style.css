@@ -775,3 +775,50 @@ footer {
         font-size: 1.2rem;
     }
 }
+/* Light styling applied only while exporting the PDF */
+.pdf-content.pdf-export {
+    background: #ffffff;
+    color: #000000;
+    border-color: #cccccc;
+}
+
+.pdf-content.pdf-export .pdf-title {
+    display: block;
+    color: #000000;
+}
+
+.pdf-content.pdf-export .result-box,
+.pdf-content.pdf-export .result-box p,
+.pdf-content.pdf-export .result-box li,
+.pdf-content.pdf-export .result-box strong,
+.pdf-content.pdf-export .result-box h1,
+.pdf-content.pdf-export .result-box h2,
+.pdf-content.pdf-export .result-box h3 {
+    color: #000000;
+    background: none;
+}
+
+.pdf-content.pdf-export .result-box h2 {
+    border-left-color: #2563eb;
+}
+
+.pdf-content.pdf-export .result-box th {
+    background: #f1f5f9;
+    color: #000000;
+}
+
+.pdf-content.pdf-export .result-box td,
+.pdf-content.pdf-export .result-box th {
+    border-color: #cccccc;
+}
+
+.pdf-content.pdf-export .result-box pre {
+    background: #f8fafc;
+    color: #000000;
+}
+
+.pdf-content.pdf-export .result-box pre code,
+.pdf-content.pdf-export .result-box code {
+    color: #000000;
+    background: #f1f5f9;
+}
